@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>صنّف الكتاب</title>
+<meta name="claude:search" content="لعبة عربية للأطفال: يظهر كتاب ويضعه اللاعب في رف القصص أو العلوم أو الفضاء حسب عنوانه. تبدأ بالعلم الأخضر. Book genre sorting game.">
+<link href="https://fonts.googleapis.com/css2?family=Lalezar&family=Tajawal:wght@500;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--wall:#f3eefc;--ink:#251b4a;--wood:#a8682f;--card:#fff;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--wall:#1c1636;--ink:#f1edff;--wood:#8a5427;--card:#2d2552}}
+:root[data-theme="dark"]{color-scheme:dark;--wall:#1c1636;--ink:#f1edff;--wood:#8a5427;--card:#2d2552}
+*{box-sizing:border-box}
+body{margin:0;background:var(--wall);color:var(--ink);font:500 1.1rem/1.7 Tajawal,Tahoma,sans-serif;text-align:center}
+main{max-width:40rem;margin:auto;padding:14px}
+h1{font:2.4rem Lalezar,Tahoma,sans-serif;margin:0}
+button{font:800 1.05rem Tajawal,Tahoma,sans-serif;cursor:pointer;border:0;border-radius:14px;padding:10px 16px;background:var(--card);color:var(--ink);box-shadow:0 4px 0 #0004}
+button:focus-visible{outline:4px solid #ffb000;outline-offset:3px}
+button:disabled{opacity:.6;cursor:default}
+#stage{height:270px;display:grid;place-items:center;perspective:700px}
+.book{width:165px;height:220px;border-radius:6px 16px 16px 6px;background:var(--c);color:#fff;display:grid;place-items:center;padding:16px;font:1.55rem/1.5 Lalezar,Tahoma,sans-serif;box-shadow:inset -14px 0 0 #0003,-7px 8px 0 #fffdf2,-9px 10px 0 var(--c),0 18px 25px #0005;transform:rotateY(12deg);animation:in .5s ease-out}
+@keyframes in{from{opacity:0;transform:translateY(-60px) rotateY(90deg)}}
+.book.go{transition:.6s;transform:translate(var(--x),220px) scale(.2);opacity:0}
+.book.no{animation:no .4s}
+@keyframes no{25%{transform:translateX(18px)}75%{transform:translateX(-18px)}}
+#shelves{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+#shelves button{border-top:8px solid var(--c);border-bottom:10px solid var(--wood);padding:6px;min-height:130px}
+#shelves b{display:block;font-size:2.2rem}
+.row{display:flex;gap:3px;justify-content:center;align-items:flex-end;flex-wrap:wrap;min-height:34px}
+.row i{width:11px;height:32px;background:var(--c);border-radius:2px}
+#msg{min-height:3.8rem;font-weight:800}
+.bar{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:8px 0}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<h1>صنّف الكتاب</h1>
+<div class="bar"><span id="score" role="status"></span></div>
+<div id="stage"></div>
+<p id="msg" role="status">اقرأ عنوان الكتاب، ثم اضغط رفّه المناسب. ابدأ بالعلم الأخضر!</p>
+<div id="shelves"></div>
+<div class="bar"><button id="flag">🟢 العلم الأخضر: ابدأ</button><button id="read">🗣️ اقرأ لي</button><button id="snd" aria-pressed="true">🔊 الصوت</button></div>
+</main>
+<script>
+const G=[{n:"قصص",i:"📖",c:"#c2366b",h:"أحداث متخيَّلة وشخصيات"},{n:"علوم",i:"🔬",c:"#177a58",h:"معلومات عن الأرض والكائنات الحية"},{n:"فضاء",i:"🚀",c:"#3146a8",h:"معلومات عن الكواكب والنجوم ورحلات الفضاء"}];
+// [title, shelf]
+const B=[["ليلى والقطة المتكلمة",0],["الأمير والتنين اللطيف",0],["مغامرة الأرنب سمسم",0],["الحذاء السحري",0],["سلمى في مدينة الحلوى",0],
+["كيف تنمو النبتة؟",1],["حواسّي الخمس",1],["رحلة قطرة الماء",1],["جسم الإنسان",1],["تجارب مع المغناطيس",1],
+["كواكب المجموعة الشمسية",2],["القمر جارنا",2],["ما هي النجوم؟",2],["حياة رائد الفضاء",2],["الشمس نجم قريب",2]];
+const COVERS=["#7b3fa0","#b4532a","#1f6f8b","#8a2f45","#4a5d23"];
+const $=id=>document.getElementById(id),ar=n=>n.toLocaleString("ar-EG"),mix=a=>a.map(v=>[Math.random(),v]).sort((x,y)=>x[0]-y[0]).map(p=>p[1]);
+let queue=[],book=null,busy=true,done=0,first=0,slip=false,sound=true,audio;
+function tone(f){if(!sound)return;try{audio=audio||new AudioContext();const o=audio.createOscillator(),g=audio.createGain();o.frequency.value=f;g.gain.setValueAtTime(.08,audio.currentTime);g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+.25);o.connect(g);g.connect(audio.destination);o.start();o.stop(audio.currentTime+.26)}catch(e){}}
+function say(t){$("msg").textContent=t}
+function score(){$("score").textContent="📚 "+ar(done)+" من ٩   ⭐ "+ar(first)}
+G.forEach((g,k)=>{const b=document.createElement("button");b.style.setProperty("--c",g.c);b.innerHTML=`<b aria-hidden="true">${g.i}</b>${g.n}<span class="row" id="r${k}"></span>`;b.onclick=()=>choose(k);b.disabled=true;$("shelves").append(b)});
+const lock=v=>[...$("shelves").children].forEach(b=>b.disabled=v);
+function start(){
+ queue=mix([0,1,2].flatMap(k=>mix(B.filter(b=>b[1]===k)).slice(0,3)));
+ done=first=0;G.forEach((g,k)=>$("r"+k).textContent="");score();next();
+}
+function next(){
+ if(!queue.length){book=null;lock(true);$("stage").innerHTML='<div style="font-size:6rem" aria-hidden="true">🏆</div>';
+  say("رتّبتَ المكتبة! "+ar(first)+" من ٩ من أول محاولة. اضغط العلم الأخضر لكتب جديدة.");tone(880);return}
+ book=queue.shift();slip=!!book[2];busy=false;lock(false);
+ const d=document.createElement("div");d.className="book";d.style.setProperty("--c",COVERS[Math.floor(Math.random()*COVERS.length)]);d.textContent=book[0];$("stage").replaceChildren(d);
+ say("أين نضع هذا الكتاب؟");
+}
+function choose(k){
+ if(busy)return;const d=$("stage").firstChild;
+ if(k!==book[1]){slip=true;tone(220);d.classList.remove("no");void d.offsetWidth;d.classList.add("no");
+  say("فكّر: رفّ "+G[book[1]].n+" فيه "+G[book[1]].h+". جرّب مرة أخرى 💛");return}
+ busy=true;lock(true);tone(660);
+ d.style.setProperty("--x",[130,0,-130][k]+"px");d.classList.add("go");
+ if(slip&&!book[2]){queue.push([book[0],book[1],true]);say("صحيح! سيعود هذا الكتاب لتتمرّن عليه.")}
+ else{done++;if(!slip)first++;const i=document.createElement("i");i.style.setProperty("--c",G[k].c);$("r"+k).append(i);say("أحسنت! هذا الكتاب من رفّ "+G[k].n+": "+G[k].h+".")}
+ score();setTimeout(next,2200);
+}
+let timer;
+$("flag").onclick=()=>{if(busy&&book)return;start()};
+$("read").onclick=()=>{if(!window.speechSynthesis)return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(book?book[0]:$("msg").textContent);u.lang="ar";u.rate=.85;speechSynthesis.speak(u)};
+$("snd").onclick=()=>{sound=!sound;$("snd").textContent=sound?"🔊 الصوت":"🔇 الصوت";$("snd").setAttribute("aria-pressed",sound)};
+document.addEventListener("keydown",e=>{const k=["1","2","3"].indexOf(e.key);if(k>-1&&book)choose(k)});
+score();
+</script>
+</body>
+</html>
